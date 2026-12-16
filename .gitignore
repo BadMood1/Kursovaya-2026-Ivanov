@@ -1,0 +1,18 @@
+# Временные файлы SQLite
+*.sqlite-journal
+*.sqlite-wal
+*.sqlite-shm
+# Результаты повторных проверок
+tests/run_*/
+tests/gui_*/
+# Пересобираемые тестовые программы
+app/Tests.exe
+app/AuditTests.exe
+# Файлы редакторов и ОС
+.vs/
+.vscode/
+*.user
+*.suo
+.DS_Store
+Thumbs.db
+# Рабочая БД app/agency.sqlite намеренно включена для готового запуска.

@@ -1,0 +1,140 @@
+OK: Неверный пароль отклонён
+OK: SQL-инъекция в логине отклонена
+OK: Хеши мигрированы в PBKDF2-SHA256
+OK: Повторный вход user01
+OK: Повторный вход user02
+OK: Повторный вход user03
+OK: Повторный вход user04
+OK: Чтение client
+OK: Справочник client.legal_form_id
+OK: Справочник client.street_id
+OK: Справочник client.bank_id
+OK: Справочник client.status_id
+OK: Справочник client.manager_id
+OK: Чтение contact_history
+OK: Справочник contact_history.client_id
+OK: Справочник contact_history.manager_id
+OK: Справочник contact_history.result_id
+OK: Чтение customer_contract
+OK: Справочник customer_contract.client_id
+OK: Справочник customer_contract.responsible_id
+OK: Справочник customer_contract.payment_type_id
+OK: Чтение billboard
+OK: Справочник billboard.type_id
+OK: Справочник billboard.district_id
+OK: Справочник billboard.street_id
+OK: Справочник billboard.state_id
+OK: Справочник billboard.owner_contract_id
+OK: Чтение design_work
+OK: Справочник design_work.item_id
+OK: Справочник design_work.designer_id
+OK: Чтение payment
+OK: Справочник payment.contract_id
+OK: Чтение employee
+OK: Справочник employee.street_id
+OK: Справочник employee.profession_id
+OK: Справочник employee.specialty_id
+OK: Справочник employee.qualification_id
+OK: Чтение personnel_event
+OK: Справочник personnel_event.employee_id
+OK: Справочник personnel_event.event_type_id
+OK: Справочник personnel_event.position_id
+OK: Справочник personnel_event.department_id
+OK: Справочник personnel_event.document_type_id
+OK: Чтение owner_contract
+OK: Справочник owner_contract.owner_id
+OK: Чтение manager_district
+OK: Справочник manager_district.manager_id
+OK: Справочник manager_district.district_id
+OK: Чтение contract_item
+OK: Справочник contract_item.contract_id
+OK: Справочник contract_item.billboard_no
+OK: Чтение site_owner
+OK: Чтение bank
+OK: Чтение billboard_type
+OK: Чтение billboard_state
+OK: Чтение district
+OK: Чтение street
+OK: Чтение legal_form
+OK: Чтение client_status
+OK: Чтение contact_result
+OK: Чтение payment_type
+OK: Чтение job_position
+OK: Чтение profession
+OK: Чтение specialty
+OK: Чтение qualification
+OK: Чтение department
+OK: Чтение personnel_event_type
+OK: Чтение document_type
+OK: Фильтр клиентов менеджера
+OK: Фильтр клиентов менеджера
+OK: Фильтр работ дизайнера
+OK: Фильтр работ дизайнера
+OK: Фильтр работ дизайнера
+OK: Названия позиций доступны дизайнеру
+OK: Менеджер видит дизайн своих договоров
+OK: Запрещено чтение сотрудников user03
+OK: Запрещено чтение клиентов user04
+OK: Добавление банка
+OK: Изменение банка
+OK: Удаление банка
+OK: Запрещено добавление без W
+OK: Запрещено удаление без D
+OK: Обязательное поле
+OK: FOREIGN KEY препятствует удалению используемой улицы
+OK: Неверный ИНН
+OK: Триггер запрещает пересечение аренды
+OK: Аудит сохраняется после удаления работы
+OK: Документ 50
+OK: Документ 51
+OK: Документ 52
+OK: Документ 53
+OK: Документ 54
+OK: Документ 55
+OK: Документ 56
+OK: Экспорт/документ без права чтения запрещён
+OK: Смена пароля
+OK: Старый пароль не действует
+OK: Модуль: OpenClients
+OK: Модуль: OpenContacts
+OK: Модуль: OpenContracts
+OK: Модуль: OpenBillboards
+OK: Модуль: OpenDesignWorks
+OK: Модуль: OpenPayments
+OK: Модуль: OpenEmployees
+OK: Модуль: OpenPersonnelEvents
+OK: Модуль: OpenOwnerContracts
+OK: Модуль: OpenManagerDistricts
+OK: Модуль: OpenContractItems
+OK: Модуль: OpenOwners
+OK: Модуль: OpenBanks
+OK: Модуль: OpenBillboardTypes
+OK: Модуль: OpenBillboardStates
+OK: Модуль: OpenDistricts
+OK: Модуль: OpenStreets
+OK: Модуль: OpenLegalForms
+OK: Модуль: OpenClientStatuses
+OK: Модуль: OpenContactResults
+OK: Модуль: OpenPaymentKinds
+OK: Модуль: OpenPositions
+OK: Модуль: OpenProfessions
+OK: Модуль: OpenSpecialties
+OK: Модуль: OpenQualifications
+OK: Модуль: OpenDepartments
+OK: Модуль: OpenPersonnelEventTypes
+OK: Модуль: OpenDocumentTypes
+OK: Модуль: ShowFreeBillboards
+OK: Модуль: ShowPaymentViolations
+OK: Модуль: ShowClientStatistics
+OK: Модуль: ShowCurrentContracts
+OK: Модуль: ShowContractDynamics
+OK: Модуль: ShowManagerEvents
+OK: Модуль: ShowUnfinishedDesign
+OK: Модуль: OpenSettings
+OK: Модуль: ChangePassword
+OK: Модуль: ShowContents
+OK: Модуль: ShowAbout
+OK: Целостность БД
+OK: Все внешние ключи корректны
+OK: После выхода сессия недействительна
+ИТОГО: 139 проверок пройдено.

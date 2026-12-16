@@ -1,0 +1,2 @@
+SQLite is in the public domain. https://www.sqlite.org/copyright.html
+The bundled sqlite3.dll x64 is from https://www.sqlite.org/2026/sqlite-dll-win-x64-3540100.zip
