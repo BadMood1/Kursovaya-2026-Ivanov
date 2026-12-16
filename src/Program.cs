@@ -38,6 +38,21 @@ public class MainForm : Form
             new StatusStrip { Items = { new ToolStripStatusLabel("Пользователь: " + s.Login + "    База: " +
                                                                  Path.GetFileName(Db.PathName)) } });
         Controls.Add(strip);
+        if (PermissionService.CanManage(session))
+        {
+            var permissions = Ui.Button("Права пользователей", (a, b) =>
+            {
+                try
+                {
+                    PermissionService.Require(session);
+                    OpenModule("Agency.Settings.dll", "OpenPermissions");
+                }
+                catch (Exception e) { Ui.Error(e); }
+            });
+            permissions.SetBounds(30, 200, 250, 42);
+            Controls.Add(permissions);
+            permissions.BringToFront();
+        }
         FormClosed += (a, b) => session.Active = false;
     }
     ToolStripMenuItem Build(DataRow row)
@@ -61,19 +76,7 @@ public class MainForm : Form
             try
             {
                 session.Require(id, "r");
-                string name = row["dll_name"].ToString();
-                if (!new[] { "Agency.References.dll", "Agency.Operations.dll", "Agency.Reports.dll",
-                             "Agency.Settings.dll", "Agency.Help.dll" }
-                         .Contains(name))
-                    throw new Exception("Недопустимый модуль.");
-                var asm = Assembly.LoadFrom(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, name));
-                var type = asm.GetType("Agency.Modules.Entries", true);
-                var method =
-                    type.GetMethod(row["function_name"].ToString(), BindingFlags.Public | BindingFlags.Static,
-                                   null, new[] { typeof(Session) }, null);
-                if (method == null)
-                    throw new Exception("Функция модуля не найдена.");
-                method.Invoke(null, new object[] { session });
+                OpenModule(row["dll_name"].ToString(), row["function_name"].ToString());
             }
             catch (Exception e)
             {
@@ -82,6 +85,19 @@ public class MainForm : Form
         };
         return item;
     }
+    void OpenModule(string name, string function)
+    {
+        if (!new[] { "Agency.References.dll", "Agency.Operations.dll", "Agency.Reports.dll",
+                     "Agency.Settings.dll", "Agency.Help.dll" }.Contains(name))
+            throw new Exception("Недопустимый модуль.");
+        var asm = Assembly.LoadFrom(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, name));
+        var type = asm.GetType("Agency.Modules.Entries", true);
+        var method = type.GetMethod(function, BindingFlags.Public | BindingFlags.Static,
+                                    null, new[] { typeof(Session) }, null);
+        if (method == null) throw new Exception("Функция модуля не найдена.");
+        method.Invoke(null, new object[] { session });
+    }
+
 }
 /// <summary>Компонент Program информационной системы рекламного агентства.</summary>
 public static class Program
