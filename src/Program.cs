@@ -32,8 +32,7 @@ public class MainForm : Form
         strip.Items.Add(exit);
         Controls.Add(new Label { Text = "Рекламное агентство\n\nВыберите раздел меню.\nДоступные пункты и " +
                                         "действия определяются вашими разрешениями.",
-                                 Dock = DockStyle.Fill, Padding = new Padding(30, 55, 0, 0),
-                                 Font = new Font("DejaVu Sans", 14) });
+                                 Dock = DockStyle.Fill, Padding = new Padding(30, 55, 0, 0) });
         Controls.Add(
             new StatusStrip { Items = { new ToolStripStatusLabel("Пользователь: " + s.Login + "    База: " +
                                                                  Path.GetFileName(Db.PathName)) } });

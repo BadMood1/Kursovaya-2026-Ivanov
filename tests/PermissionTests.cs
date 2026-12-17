@@ -50,16 +50,36 @@ class PermissionTests
    using(var main=new MainForm(reader)){main.Show();Application.DoEvents();Check(!Children(main).OfType<Button>().Any(b=>b.Text=="Права пользователей"),"У ограниченного пользователя кнопки нет");main.Hide();}
    reader=Db.Login("user03","demo03");
    using(var f=new PermissionsForm(admin)){
-    f.Show();Application.DoEvents();var combo=(ComboBox)Field(f,"users");Check(combo.Items.Count==3,"GUI: только существующие чужие пользователи");combo.SelectedValue=3L;Application.DoEvents();
-    Check(Convert.ToInt32(combo.SelectedValue)==3,"GUI: выбран аккаунт user03");var grid=(DataGridView)Field(f,"grid");Check(grid.Rows.Count==39,"GUI: все пункты меню отображены");
+    f.Show();Application.DoEvents();
+    var combo=(ComboBox)Field(f,"users");var grid=(DataGridView)Field(f,"grid");
+    var users=PermissionService.Users(admin);
+    Check(combo.Items.Count==3,"GUI: только существующие чужие пользователи");
+    int firstId=Convert.ToInt32(users.Rows[0]["user_id"]);
+    string firstRights=PermissionService.Signature(PermissionService.Read(admin,firstId));
+    Check(combo.SelectedIndex==0&&Convert.ToInt32(combo.SelectedValue)==firstId&&grid.DataSource is DataTable&&
+        PermissionService.Signature((DataTable)grid.DataSource)==firstRights,
+        "GUI: права первого пользователя загружены сразу после открытия");
+    combo.SelectedValue=3L;Application.DoEvents();
+    Check(Convert.ToInt32(combo.SelectedValue)==3&&grid.DataSource is DataTable&&
+        PermissionService.Signature((DataTable)grid.DataSource)==PermissionService.Signature(PermissionService.Read(admin,3)),
+        "GUI: при переключении загружены права выбранного пользователя");
+    Check(grid.Rows.Count==39,"GUI: все пункты меню отображены");
     var bankRow=grid.Rows.Cast<DataGridViewRow>().Single(r=>Convert.ToInt32(((DataRowView)r.DataBoundItem)["menu_item_id"])==20);
     bankRow.Cells["w"].Value=true;grid.EndEdit();Application.DoEvents();Check(Convert.ToBoolean(bankRow.Cells["r"].Value),"GUI: W автоматически включает просмотр");Check(!combo.Enabled,"GUI: выбор аккаунта заблокирован до сохранения изменений");
     Button(f,"Сохранить").PerformClick();Application.DoEvents();Check(reader.Can(20,"r")&&reader.Can(20,"w"),"GUI: сохранение выдаёт права в БД");Check(combo.Enabled,"GUI: после сохранения снова можно выбрать аккаунт");
+    Check(PermissionService.Signature(PermissionService.Read(admin,firstId))==firstRights,
+        "GUI: сохранение после переключения не меняет права предыдущего пользователя");
     Button(f,"Снять всё").PerformClick();Application.DoEvents();Button(f,"Отменить изменения").PerformClick();Application.DoEvents();Check(reader.Can(20,"w"),"GUI: отмена не меняет сохранённые права");
     Button(f,"Только просмотр").PerformClick();Button(f,"Сохранить").PerformClick();Application.DoEvents();Check(!reader.Can(20,"w")&&reader.Can(20,"r"),"GUI: массовая выдача только просмотра");
     grid=(DataGridView)Field(f,"grid");var doc=grid.Rows.Cast<DataGridViewRow>().Single(r=>Convert.ToInt32(((DataRowView)r.DataBoundItem)["menu_item_id"])==50);Check(doc.Cells["w"].ReadOnly&&doc.Cells["e"].ReadOnly&&doc.Cells["d"].ReadOnly,"GUI: у документов отключены W/E/D");
     Button(f,"Отметить всё").PerformClick();Button(f,"Сохранить").PerformClick();Application.DoEvents();Check(PermissionService.CanManage(reader),"Полный неограниченный аккаунт тоже может управлять правами");
-    Button(f,"Снять всё").PerformClick();Button(f,"Сохранить").PerformClick();Application.DoEvents();Check(!PermissionService.CanManage(reader)&&!reader.Can(20,"r"),"GUI: массовый отзыв сохраняется");f.Close();
+    Button(f,"Снять всё").PerformClick();Button(f,"Сохранить").PerformClick();Application.DoEvents();Check(!PermissionService.CanManage(reader)&&!reader.Can(20,"r"),"GUI: массовый отзыв сохраняется");
+    combo.SelectedIndex=-1;Application.DoEvents();
+    Check(grid.Rows.Count==0&&!Button(f,"Сохранить").Enabled,"GUI: без выбора таблица пуста и сохранение отключено");
+    combo.SelectedIndex=0;
+    combo.DataSource=users.Clone();Application.DoEvents();
+    Check(grid.Rows.Count==0&&!Button(f,"Сохранить").Enabled,"GUI: пустой список очищает таблицу и отключает сохранение");
+    f.Close();
    }
    var latest=PermissionService.Read(admin,3);Save(admin,3,original,PermissionService.Signature(latest));
    var lost=new Session(1,"user01");var saved=Db.Query("SELECT * FROM lr6_permissions WHERE user_id=1 AND menu_item_id=20").Rows[0];Db.Exec("UPDATE lr6_permissions SET w=0 WHERE user_id=1 AND menu_item_id=20");

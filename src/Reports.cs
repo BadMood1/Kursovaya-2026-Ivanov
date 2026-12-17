@@ -16,15 +16,15 @@ public static class Reports
     public static string Sql(Session s, int id)
     {
         string cc = s.Scope("customer_contract", "c"), cl = s.Scope("client", "c"),
-               ch = s.Scope("contact_history", "h"), dw = s.Can(5, "r") ? s.Scope("design_work", "w") : "1=1";
+               ch = s.Scope("contact_history", "h");
         switch (id)
         {
         case 50:
-            return @"SELECT b.registration_no AS [Щит],d.district_name AS [Район],st.street_name||', " +
+            return @"SELECT b.registration_no AS [Регистрационный номер щита],d.district_name AS [Район],st.street_name||', " +
                    @"'||b.address_details AS [Адрес],b.location_description AS " +
                    @"[Местоположение],b.usable_area AS [Площадь, м²] FROM billboard b JOIN district d " +
                    @"USING(district_id) JOIN street st USING(street_id) JOIN billboard_state bs " +
-                   @"USING(state_id) WHERE bs.state_name='свободен' AND NOT EXISTS(SELECT 1 FROM " +
+                   @"USING(state_id) WHERE bs.state_name IN ('свободен','в аренде') AND NOT EXISTS(SELECT 1 FROM " +
                    @"contract_item i WHERE i.billboard_no=b.registration_no AND i.rent_from<=@p1 AND " +
                    @"i.rent_to>=@p0) ORDER BY d.district_name,b.registration_no";
         case 51:
@@ -59,11 +59,11 @@ public static class Reports
                    @"h.contact_date BETWEEN @p0 AND @p1 AND " +
                    ch + " GROUP BY cl.client_id,e.employee_id ORDER BY cl.organization_name";
         case 56:
-            return @"SELECT c.contract_no AS [Договор],i.billboard_no AS [Щит],count(*) AS [Незавершённых " +
+            return @"SELECT c.contract_no AS [Договор],i.billboard_no AS [Регистрационный номер щита],count(*) AS [Незавершённых " +
                    @"работ],sum(w.estimated_hours) AS [План, часов],sum(w.work_cost)/100.0 AS [Стоимость, " +
                    @"руб.] FROM design_work w JOIN contract_item i USING(item_id) JOIN customer_contract c " +
-                   @"USING(contract_id) WHERE w.completed_on IS NULL AND " +
-                   dw + " AND " + cc +
+                   @"USING(contract_id) WHERE w.completed_on IS NULL AND (" +
+                   cc + " OR " + s.Scope("design_work", "w") + ")" +
                    " GROUP BY c.contract_id,i.billboard_no ORDER BY c.contract_no,i.billboard_no";
         default:
             throw new Exception("Неизвестный документ.");
@@ -73,7 +73,7 @@ public static class Reports
     {
         s.Require(id, "r");
         if (new[] { 50, 54, 55 }.Contains(id) && from.Date > to.Date)
-            throw new Exception("Начало периода не может быть позже окончания.");
+            throw new Exception("Дата начала периода не может быть позже даты окончания периода.");
         return Db.Query(Sql(s, id), from.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
                         to.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
     }
@@ -151,6 +151,10 @@ public static class Reports
         var e = z.CreateEntry(name);
         using (var w = new StreamWriter(e.Open(), new UTF8Encoding(false))) w.Write(text);
     }
+    internal static bool IsMoneyColumn(string name)
+    {
+        return name.EndsWith(", руб.", StringComparison.Ordinal);
+    }
     static void WriteXlsx(DataTable t, string file)
     {
         using (var fs = File.Create(file)) using (var z = new ZipArchive(fs, ZipArchiveMode.Create))
@@ -166,7 +170,9 @@ public static class Reports
                  "vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\"/><Override " +
                  "PartName=\"/xl/worksheets/sheet1.xml\" " +
                  "ContentType=\"application/" +
-                 "vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/></Types>");
+                 "vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/>" +
+                 "<Override PartName=\"/xl/styles.xml\" " +
+                 "ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml\"/></Types>");
             Part(z, "_rels/.rels",
                  "<Relationships " +
                  "xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship " +
@@ -183,7 +189,19 @@ public static class Reports
                  "xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship " +
                  "Id=\"rId1\" " +
                  "Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" " +
-                 "Target=\"worksheets/sheet1.xml\"/></Relationships>");
+                 "Target=\"worksheets/sheet1.xml\"/><Relationship Id=\"rId2\" " +
+                 "Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles\" " +
+                 "Target=\"styles.xml\"/></Relationships>");
+            Part(z, "xl/styles.xml",
+                 "<styleSheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\">" +
+                 "<fonts count=\"1\"><font><sz val=\"11\"/><name val=\"Calibri\"/></font></fonts>" +
+                 "<fills count=\"2\"><fill><patternFill patternType=\"none\"/></fill>" +
+                 "<fill><patternFill patternType=\"gray125\"/></fill></fills><borders count=\"1\"><border/></borders>" +
+                 "<cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\"/></cellStyleXfs>" +
+                 "<cellXfs count=\"2\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\"/>" +
+                 "<xf numFmtId=\"4\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyNumberFormat=\"1\"/>" +
+                 "</cellXfs><cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\"/>" +
+                 "</cellStyles></styleSheet>");
             var entry = z.CreateEntry("xl/worksheets/sheet1.xml");
             using (var stream = entry.Open()) using (
                 var w =
@@ -204,7 +222,11 @@ public static class Reports
                         if (!number)
                             w.WriteAttributeString("t", "inlineStr");
                         if (number)
+                        {
+                            if (IsMoneyColumn(t.Columns[ci].ColumnName))
+                                w.WriteAttributeString("s", "1");
                             w.WriteElementString("v", ns, Convert.ToString(v, CultureInfo.InvariantCulture));
+                        }
                         else
                         {
                             w.WriteStartElement("is", ns);
@@ -244,15 +266,8 @@ public class ReportForm : Form
     {
         s = session;
         id = menu;
-        grid.DataBindingComplete += (a, b) =>
-        {
-            grid.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.None;
-            foreach (DataGridViewColumn col in grid.Columns)
-            {
-                col.AutoSizeMode = DataGridViewAutoSizeColumnMode.None;
-                col.Width = Math.Max(150, Math.Min(300, col.HeaderText.Length * 8 + 30));
-            }
-        };
+        grid.DataBindingComplete += (a, b) => ConfigureGrid();
+        grid.FontChanged += (a, b) => ConfigureGrid();
         s.Require(id, "r");
         Ui.Style(this);
         Text = Convert.ToString(Db.Scalar("SELECT menu_name FROM lr6_menu WHERE menu_item_id=@p0", id));
@@ -270,13 +285,15 @@ public class ReportForm : Form
             Ui.Button("SQL",
                       (a, b) =>
                       {
-                          var f = new Form { Text = "SQL документа", Size = new Size(950, 520) };
-                          Ui.Style(f);
-                          f.Controls.Add(new TextBox { Multiline = true, ReadOnly = true,
-                                                       Dock = DockStyle.Fill, ScrollBars = ScrollBars.Both,
-                                                       Text = Reports.Sql(s, id),
-                                                       Font = new Font("DejaVu Sans Mono", 10) });
-                          f.ShowDialog(this);
+                          using (var f = new Form { Text = "SQL документа", Size = new Size(950, 520) })
+                          {
+                              Ui.Style(f);
+                              f.Controls.Add(new TextBox { Multiline = true, ReadOnly = true,
+                                                           Dock = DockStyle.Fill, ScrollBars = ScrollBars.Both,
+                                                           Text = Reports.Sql(s, id),
+                                                           Font = new Font("DejaVu Sans Mono", f.Font.Size) });
+                              f.ShowDialog(this);
+                          }
                       }),
             new Label { Text = "Поиск в результате:", AutoSize = true }, filter,
             Ui.Button("Найти", (a, b) => Filter())
@@ -306,15 +323,31 @@ public class ReportForm : Form
         xlsxButton.Enabled = false;
         status.Text = "Параметры изменены. Нажмите «Показать».";
     }
+    void ConfigureGrid()
+    {
+        if (result == null)
+            return;
+        foreach (DataGridViewColumn col in grid.Columns)
+        {
+            col.HeaderText = result.Columns[col.DataPropertyName].Caption;
+            col.SortMode = DataGridViewColumnSortMode.Automatic;
+            Ui.FitColumn(col, 150, Reports.IsMoneyColumn(col.HeaderText));
+        }
+    }
     public void RefreshData()
     {
         try
         {
             var data = Reports.Run(s, id, from.Value, to.Value);
+            // DataView uses commas to split sort keys, including keys made from SQL column headings.
+            foreach (DataColumn column in data.Columns)
+            {
+                column.Caption = column.ColumnName;
+                column.ColumnName = "column_" + column.Ordinal.ToString(CultureInfo.InvariantCulture);
+            }
             result = data;
             grid.DataSource = result;
-            foreach (DataGridViewColumn c in grid.Columns)
-                c.SortMode = DataGridViewColumnSortMode.Automatic;
+            ConfigureGrid();
             Filter();
             csvButton.Enabled = true;
             xlsxButton.Enabled = true;
@@ -353,7 +386,7 @@ public class ReportForm : Form
                 FileName = "Документ_" + id + (excel ? ".xlsx" : ".csv")
             }) if (dlg.ShowDialog(this) == DialogResult.OK)
             {
-                var dt = result.DefaultView.ToTable();
+                var dt = ExportRows();
                 if (excel)
                     Reports.Xlsx(dt, dlg.FileName);
                 else
@@ -365,6 +398,13 @@ public class ReportForm : Form
         {
             Ui.Error(e);
         }
+    }
+    DataTable ExportRows()
+    {
+        var data = result.DefaultView.ToTable();
+        foreach (DataColumn column in data.Columns)
+            column.ColumnName = result.Columns[column.Ordinal].Caption;
+        return data;
     }
 }
 }

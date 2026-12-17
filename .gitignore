@@ -8,6 +8,8 @@ tests/gui_*/
 # Пересобираемые тестовые программы
 app/Tests.exe
 app/AuditTests.exe
+# Локальная настройка интерфейса
+app/agency.settings
 # Файлы редакторов и ОС
 .vs/
 .vscode/

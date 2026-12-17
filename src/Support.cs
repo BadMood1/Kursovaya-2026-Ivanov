@@ -22,8 +22,8 @@ public class LoginForm : Form
         Controls.AddRange(
             new Control[] { new Label { Text = "Вход в информационную систему", Left = 35, Top = 20,
                                         Width = 415, Height = 30, Font = new Font(Font, FontStyle.Bold) },
-                            new Label { Text = "Логин", Left = 45, Top = 75 }, login,
-                            new Label { Text = "Пароль", Left = 45, Top = 120 }, password });
+                            new Label { Text = "Логин", Left = 45, Top = 75, AutoSize = true }, login,
+                            new Label { Text = "Пароль", Left = 45, Top = 120, AutoSize = true }, password });
         var ok = Ui.Button("Войти", (a, b) =>
                                     {
                                         try
@@ -75,7 +75,7 @@ public class PasswordForm : Form
                                        try
                                        {
                                            s.Require(71, "r");
-                                           Db.Login(s.Login, old.Text);
+                                           Db.Login(s.Login, old.Text, "Текущий пароль указан неверно.");
                                            if (next.Text.Length < 8 || next.Text.Length > 128)
                                                throw new Exception("Новый пароль: от 8 до 128 символов.");
                                            if (next.Text != repeat.Text)
@@ -100,22 +100,34 @@ public static class Support
     public static void Settings(Session s)
     {
         s.Require(70, "r");
-        var f = new Form { Text = "Настройка", Size = new Size(520, 260) };
-        Ui.Style(f);
-        var n =
-            new NumericUpDown { Minimum = 9, Maximum = 16, Value = 10, Left = 260, Top = 40, Width = 100 };
-        f.Controls.Add(
-            new Label { Text = "Размер шрифта в открытом окне", Left = 20, Top = 40, Width = 230 });
-        f.Controls.Add(n);
-        var save = Ui.Button("Применить", (a, b) =>
-                                          {
-                                              foreach (Form open in Application.OpenForms)
-                                                  open.Font = new Font("DejaVu Sans", (float)n.Value);
-                                              f.Close();
-                                          });
-        save.SetBounds(250, 110, 150, 35);
-        f.Controls.Add(save);
-        f.ShowDialog();
+        using (var f = new Form { Text = "Настройка", Size = new Size(520, 260) })
+        {
+            Ui.Style(f);
+            var n = new NumericUpDown { Minimum = Ui.MinFontSize, Maximum = Ui.MaxFontSize, Value = Ui.FontSize,
+                                       Left = 260, Top = 40, Width = 100 };
+            f.Controls.Add(new Label { Text = "Размер шрифта", Left = 20, Top = 40, AutoSize = true });
+            f.Controls.Add(n);
+            var save = Ui.Button("Применить", (a, b) =>
+            {
+                try
+                {
+                    Ui.SaveFontSize((int)n.Value);
+                    f.Close();
+                }
+                catch (IOException)
+                {
+                    Ui.Notice("Не удалось сохранить размер шрифта в папке приложения.", "Проверка данных", true);
+                }
+                catch (UnauthorizedAccessException)
+                {
+                    Ui.Notice("Не удалось сохранить размер шрифта в папке приложения.", "Проверка данных", true);
+                }
+            });
+            save.SetBounds(250, 110, 150, 35);
+            f.Controls.Add(save);
+            f.AcceptButton = save;
+            f.ShowDialog();
+        }
     }
     public static void Help(Session s)
     {
@@ -278,14 +290,14 @@ public static class PermissionService
 public class PermissionsForm : Form
 {
     readonly Session session;
-    readonly ComboBox users = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList };
+    readonly ComboBox users = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, FormattingEnabled = true };
     readonly DataGridView grid = new DataGridView();
     readonly Label status = new Label { AutoSize = false };
     readonly Button save;
     DataTable data;
-    int target;
+    int? target;
     string original;
-    bool loading;
+    bool loading = true;
     public PermissionsForm(Session s)
     {
         PermissionService.Require(s);
@@ -312,6 +324,7 @@ public class PermissionsForm : Form
             Text = "Права задаются для каждого пункта. Ограничения по закреплённому сотруднику сохраняются." });
         var bottom = new Panel { Dock = DockStyle.Bottom, Height = 95 };
         save = Ui.Button("Сохранить", (a, b) => SaveChanges());
+        save.Enabled = false;
         save.SetBounds(0, 9, 140, 35); bottom.Controls.Add(save);
         var cancel = Ui.Button("Отменить изменения", (a, b) => Reload());
         cancel.SetBounds(155, 9, 220, 35); bottom.Controls.Add(cancel);
@@ -324,6 +337,8 @@ public class PermissionsForm : Form
         grid.AllowUserToAddRows = false;
         grid.AllowUserToDeleteRows = false;
         grid.RowHeadersVisible = false;
+        grid.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
+        grid.ColumnHeadersDefaultCellStyle.WrapMode = DataGridViewTriState.False;
         grid.SelectionMode = DataGridViewSelectionMode.CellSelect;
         grid.MultiSelect = false;
         grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "section", DataPropertyName = "section",
@@ -334,35 +349,71 @@ public class PermissionsForm : Form
         for (int i = 0; i < flags.Length; i++)
             grid.Columns.Add(new DataGridViewCheckBoxColumn { Name = flags[i], DataPropertyName = flags[i],
                 HeaderText = labels[i], Width = 120, SortMode = DataGridViewColumnSortMode.NotSortable });
+        grid.FontChanged += (a, b) => FitHeaders();
         grid.CurrentCellDirtyStateChanged += (a, b) => {
             if (grid.IsCurrentCellDirty) grid.CommitEdit(DataGridViewDataErrorContexts.Commit);
         };
         grid.CellValueChanged += Changed;
         grid.DataError += (a, b) => { b.ThrowException = false; Ui.Error(new Exception("Не удалось изменить разрешение.")); };
         Controls.Add(grid); Controls.Add(bottom); Controls.Add(top);
-        users.SelectedIndexChanged += (a, b) => { if (!loading) Reload(); };
-        if (users.Items.Count > 0) Reload();
-        else { save.Enabled = false; status.Text = "Других пользователей нет."; }
+        users.SelectedIndexChanged += SelectionChanged;
+        users.SelectedValueChanged += SelectionChanged;
+        users.DataSourceChanged += SelectionChanged;
+    }
+    protected override void OnLoad(EventArgs e)
+    {
+        FitHeaders();
+        loading = true;
+        users.SelectedIndex = HasUsers ? 0 : -1;
+        Reload();
+        base.OnLoad(e);
+    }
+    void FitHeaders()
+    {
+        grid.ColumnHeadersDefaultCellStyle.Font = grid.Font;
+        foreach (DataGridViewColumn column in grid.Columns)
+            if (column.Name != "section")
+                Ui.FitColumn(column, 120, false);
+    }
+    bool HasUsers
+    {
+        get
+        {
+            var list = users.DataSource as DataTable;
+            return list != null && list.DefaultView.Count > 0;
+        }
+    }
+    int? SelectedUserId
+    {
+        get
+        {
+            var user = users.SelectedIndex < 0 ? null : users.SelectedItem as DataRowView;
+            return user == null || user.Row.Table != users.DataSource || !HasUsers
+                ? (int?)null : Convert.ToInt32(user["user_id"]);
+        }
+    }
+    void SelectionChanged(object sender, EventArgs e)
+    {
+        if (!loading && (SelectedUserId != target || !HasUsers))
+            Reload();
     }
     void Reload()
     {
         try
         {
             loading = true;
-            if (users.SelectedValue == null)
-            {
-                target = 0;
-                data = null;
-                grid.DataSource = null;
-                save.Enabled = false;
-                users.Enabled = true;
-                status.Text = "Выберите пользователя.";
-                return;
-            }
-            target = Convert.ToInt32(users.SelectedValue);
-            data = PermissionService.Read(session, target);
-            original = PermissionService.Signature(data);
-            grid.DataSource = data;
+            save.Enabled = false;
+            users.Enabled = true;
+            target = null;
+            data = null;
+            original = null;
+            grid.DataSource = null;
+            int? selected = SelectedUserId;
+            status.Text = HasUsers ? "Выберите пользователя." : "Других пользователей нет.";
+            if (!selected.HasValue) return;
+
+            var rights = PermissionService.Read(session, selected.Value);
+            grid.DataSource = rights;
             foreach (DataGridViewRow row in grid.Rows)
             {
                 var item = (DataRowView)row.DataBoundItem;
@@ -374,16 +425,22 @@ public class PermissionsForm : Form
                         row.Cells[flag].Style.ForeColor = SystemColors.GrayText;
                     }
             }
-            save.Enabled = false;
-            users.Enabled = true;
+            original = PermissionService.Signature(rights);
+            data = rights;
+            target = selected;
             status.Text = "Отметьте разрешения и нажмите «Сохранить». Собственные права защищены от изменения.";
         }
-        catch (Exception e) { Ui.Error(e); }
+        catch (Exception e)
+        {
+            grid.DataSource = null;
+            status.Text = "Не удалось загрузить права выбранного пользователя.";
+            Ui.Error(e);
+        }
         finally { loading = false; }
     }
     void Changed(object sender, DataGridViewCellEventArgs e)
     {
-        if (loading || e.RowIndex < 0 || e.ColumnIndex <= 0) return;
+        if (loading || data == null || e.RowIndex < 0 || e.ColumnIndex <= 0) return;
         loading = true;
         try
         {
@@ -420,13 +477,17 @@ public class PermissionsForm : Form
     {
         try
         {
-            if (data == null || users.SelectedValue == null || Convert.ToInt32(users.SelectedValue) != target)
-                throw new Exception("Выберите пользователя заново.");
-            grid.EndEdit();
-            ((CurrencyManager)BindingContext[data]).EndCurrentEdit();
-            PermissionService.Save(session, target, data, original);
+            var rights = data;
+            int? selected = target;
+            if (rights == null || !selected.HasValue || SelectedUserId != selected)
+                return;
+            if (!grid.EndEdit()) return;
+            ((CurrencyManager)BindingContext[rights]).EndCurrentEdit();
+            if (data != rights || SelectedUserId != selected) return;
+            PermissionService.Save(session, selected.Value, rights, original);
             Reload();
-            status.Text = "Права сохранены. Новое меню появится у пользователя после повторного входа.";
+            if (data != null)
+                status.Text = "Права сохранены. Новое меню появится у пользователя после повторного входа.";
         }
         catch (Exception e) { Ui.Error(e); }
     }

@@ -16,11 +16,13 @@ public static class Catalog
                 new FieldDef("street_id", "Улица", "INTEGER", true, 0, false, "street", "street_id", 0),
                 new FieldDef("legal_address_details", "Дополнительная часть юридического адреса", "TEXT",
                              true, 0, false, "", "", 300),
-                new FieldDef("director_name", "ФИО руководителя", "TEXT", true, 0, false, "", "", 200),
-                new FieldDef("director_phone", "Телефон руководителя", "TEXT", true, 0, false, "", "", 32),
+                new FieldDef("director_name", "ФИО руководителя", "TEXT", true, 0, false, "", "", 200)
+                    { TextFormat = FieldTextFormat.PersonName },
+                new FieldDef("director_phone", "Телефон руководителя", "TEXT", true, 0, false, "", "", 32)
+                    { TextFormat = FieldTextFormat.Phone },
                 new FieldDef("contact_name", "Ответственное лицо", "TEXT", true, 0, false, "", "", 200),
                 new FieldDef("contact_phone", "Телефон ответственного лица", "TEXT", true, 0, false, "", "",
-                             32),
+                             32) { TextFormat = FieldTextFormat.Phone },
                 new FieldDef("bank_id", "Банк", "INTEGER", false, 0, false, "bank", "bank_id", 0),
                 new FieldDef("account_no", "Номер счёта", "TEXT", false, 0, false, "", "", 34),
                 new FieldDef("tax_id", "ИНН", "TEXT", false, 0, false, "", "", 12),
@@ -61,7 +63,7 @@ public static class Catalog
         new TableDef(
             4, "billboard", "Рекламные щиты",
             new FieldDef[] {
-                new FieldDef("registration_no", "Щита (регистрационный номер)", "TEXT", true, 1, false, "",
+                new FieldDef("registration_no", "Регистрационный номер щита", "TEXT", true, 1, false, "",
                              "", 30),
                 new FieldDef("type_id", "Тип щита", "INTEGER", true, 0, false, "billboard_type", "type_id",
                              0),
@@ -99,14 +101,15 @@ public static class Catalog
                              "contract_id", 0),
                 new FieldDef("due_on", "Плановая дата платежа", "TEXT", true, 0, false, "", "", 0),
                 new FieldDef("planned_amount", "Плановая сумма (коп.)", "INTEGER", true, 0, false, "", "", 0),
-                new FieldDef("paid_on", "Фактическая дата платежа", "TEXT", false, 0, false, "", "", 0),
+                new FieldDef("paid_on", "Дата полной оплаты", "TEXT", false, 0, false, "", "", 0),
                 new FieldDef("paid_amount", "Фактическая сумма (коп.)", "INTEGER", true, 0, false, "", "", 0),
             }),
         new TableDef(
             7, "employee", "Сотрудники",
             new FieldDef[] {
                 new FieldDef("employee_id", "Сотрудник", "INTEGER", true, 1, true, "", "", 0),
-                new FieldDef("full_name", "ФИО", "TEXT", true, 0, false, "", "", 200),
+                new FieldDef("full_name", "ФИО сотрудника", "TEXT", true, 0, false, "", "", 200)
+                    { TextFormat = FieldTextFormat.PersonName },
                 new FieldDef("gender", "Пол", "TEXT", true, 0, false, "", "", 20),
                 new FieldDef("birth_date", "Дата рождения", "TEXT", true, 0, false, "", "", 0),
                 new FieldDef("street_id", "Улица", "INTEGER", true, 0, false, "street", "street_id", 0),
@@ -165,7 +168,7 @@ public static class Catalog
                 new FieldDef("item_id", "Позиция договора", "INTEGER", true, 1, true, "", "", 0),
                 new FieldDef("contract_id", "Договор", "INTEGER", true, 0, false, "customer_contract",
                              "contract_id", 0),
-                new FieldDef("billboard_no", "Щит", "TEXT", true, 0, false, "billboard", "registration_no",
+                new FieldDef("billboard_no", "Регистрационный номер щита", "TEXT", true, 0, false, "billboard", "registration_no",
                              30),
                 new FieldDef("rent_from", "Дата начала аренды", "TEXT", true, 0, false, "", "", 0),
                 new FieldDef("rent_to", "Дата окончания аренды", "TEXT", true, 0, false, "", "", 0),

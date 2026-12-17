@@ -1,6 +1,6 @@
-SELECT c.contract_no AS [Договор],c.signed_on AS [Дата
-    подписания],cl.organization_name AS [Клиент],e.full_name AS
-    [Ответственный],c.total_cost/100.0 AS [Стоимость, руб.]
+SELECT c.contract_no AS [Договор], c.signed_on AS [Дата подписания],
+       cl.organization_name AS [Клиент], e.full_name AS [Ответственный],
+       c.total_cost / 100.0 AS [Стоимость, руб.]
 FROM customer_contract c
 JOIN client cl USING(client_id)
 JOIN employee e ON e.employee_id=c.responsible_id
