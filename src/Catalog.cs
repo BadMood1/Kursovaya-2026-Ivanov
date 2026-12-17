@@ -25,7 +25,8 @@ public static class Catalog
                 new FieldDef("contact_phone", "Телефон ответственного лица", "TEXT", true, 0, false, "", "",
                              32) { TextFormat = FieldTextFormat.Phone },
                 new FieldDef("bank_id", "Банк", "INTEGER", false, 0, false, "bank", "bank_id", 0),
-                new FieldDef("account_no", "Номер счёта", "TEXT", false, 0, false, "", "", 34),
+                new FieldDef("account_no", "Номер счёта", "TEXT", false, 0, false, "", "", 34)
+                    { TextFormat = FieldTextFormat.BankAccount },
                 new FieldDef("tax_id", "ИНН", "TEXT", false, 0, false, "", "", 12),
                 new FieldDef("status_id", "Статус клиента", "INTEGER", true, 0, false, "client_status",
                              "status_id", 0),

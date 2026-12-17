@@ -12,7 +12,7 @@ using System.Windows.Forms;
 using Mono.Data.Sqlite;
 namespace Agency
 {
-internal enum FieldTextFormat { Plain, Phone, PersonName }
+internal enum FieldTextFormat { Plain, Phone, PersonName, BankAccount }
 
 /// <summary>Компонент FieldDef информационной системы рекламного агентства.</summary>
 public class FieldDef
@@ -245,6 +245,8 @@ public class Session
     const string NameWord = @"\p{L}[\p{L}\p{M}]*(?:-\p{L}[\p{L}\p{M}]*)*";
     static readonly Regex PersonNamePattern = new Regex(
         @"\A\p{Zs}*" + NameWord + @"(?:\p{Zs}+" + NameWord + @")+\p{Zs}*\z");
+    static readonly Regex SingleNamePattern = new Regex(@"\A\p{Zs}*" + NameWord + @"\p{Zs}*\z");
+    internal const string NameNumbersMessage = "В ФИО запрещены цифры.";
 
     public int UserId;
     public string Login;
@@ -419,7 +421,56 @@ public class Session
     }
     static string PhoneDigits(string text)
     {
-        return new string(text.Where(ch => ch >= '0' && ch <= '9').ToArray());
+        return new string(text.Where(IsAsciiDigit).ToArray());
+    }
+    static bool IsAsciiDigit(char ch) { return ch >= '0' && ch <= '9'; }
+    internal static bool ContainsNumber(string text)
+    {
+        return Enumerable.Range(0, text.Length).Any(i => char.IsNumber(text, i));
+    }
+
+    static string PhoneError(string text)
+    {
+        if (text.Any(char.IsLetter))
+            return "Удалите буквы из номера телефона.";
+        if (Regex.IsMatch(text, @"[^0-9+()\p{Zs}-]"))
+            return "Используйте цифры от 0 до 9, пробелы, скобки, дефисы и «+» в начале.";
+        string number = text.TrimStart();
+        if (number.LastIndexOf('+') > 0)
+            return "Оставьте один знак «+» в начале номера.";
+
+        int digits = text.Count(IsAsciiDigit);
+        if (digits == 0)
+            return "В номере нет цифр. Укажите номер из 10–15 цифр.";
+        if (number[0] == '+' && char.IsWhiteSpace(number[1]))
+            return "Уберите пробел после знака «+».";
+        if (!PhonePattern.IsMatch(text))
+            return "Заключайте в скобки группы цифр и ставьте дефис между группами. Пример — +7 (913) 123-45-67.";
+        if (digits < 10 || digits > 15)
+            return "Укажите номер из 10–15 цифр. Сейчас указано " + digits + ".";
+        return null;
+    }
+
+    static string PersonNameError(string text)
+    {
+        if (PersonNamePattern.IsMatch(text))
+            return null;
+        if (ContainsNumber(text))
+            return NameNumbersMessage;
+        if (Regex.IsMatch(text, @"[^\p{L}\p{M}\p{Zs}-]"))
+            return "Используйте буквы, пробелы и дефис.";
+        if (SingleNamePattern.IsMatch(text))
+            return "Укажите фамилию и имя, например Иванов Иван.";
+        return "Ставьте дефис только между частями слова, например Иванов-Петров Иван.";
+    }
+
+    static string BankAccountError(string text)
+    {
+        if (text.Any(ch => !IsAsciiDigit(ch)))
+            return "Номер счёта должен содержать только цифры от 0 до 9.";
+        if (text.Length != 20)
+            return "Введите 20 цифр. Сейчас указано " + text.Length + ".";
+        return null;
     }
     static string NormalizePhone(string text)
     {
@@ -448,18 +499,17 @@ public class Session
                 throw new Exception("Заполните поле «" + f.Caption + "».");
             if (o == DBNull.Value)
                 continue;
-            if (f.Max > 0 && s.Length > f.Max)
+            if (f.TextFormat != FieldTextFormat.BankAccount && f.Max > 0 && s.Length > f.Max)
                 throw new Exception("Сократите значение в поле «" + f.Caption + "» до " + f.Max + " символов.");
+            string error = null;
             if (f.TextFormat == FieldTextFormat.Phone)
-            {
-                int digits = PhoneDigits(s).Length;
-                if (digits < 10 || digits > 15 || !PhonePattern.IsMatch(s))
-                    throw new Exception("Укажите телефон в поле «" + f.Caption +
-                                        "», например +7 (913) 123-45-67. В номере должно быть от 10 до 15 цифр.");
-            }
-            if (f.TextFormat == FieldTextFormat.PersonName && !PersonNamePattern.IsMatch(s))
-                throw new Exception("Введите фамилию и имя в поле «" + f.Caption +
-                                    "», например Иванов Иван.");
+                error = PhoneError(s);
+            else if (f.TextFormat == FieldTextFormat.PersonName)
+                error = PersonNameError(s);
+            else if (f.TextFormat == FieldTextFormat.BankAccount)
+                error = BankAccountError(s);
+            if (error != null)
+                throw new Exception("Поле «" + f.Caption + "». " + error);
             if (f.Date || f.Name == "appointment_at")
             {
                 DateTime dt;
@@ -477,6 +527,11 @@ public class Session
                     throw new Exception("Укажите число не меньше нуля в поле «" + f.Caption + "».");
             }
         }
+        object account, bank;
+        if (t.Name == "client" &&
+            v.TryGetValue("account_no", out account) && account != null && account != DBNull.Value &&
+            (!v.TryGetValue("bank_id", out bank) || bank == null || bank == DBNull.Value))
+            throw new Exception(BankRequiredMessage);
         if (v.ContainsKey("tax_id") && v["tax_id"] != null && v["tax_id"] != DBNull.Value)
         {
             string s = v["tax_id"].ToString();
@@ -942,10 +997,9 @@ public class EditForm : Form
         s.Require(t.Id, old == null ? "w" : "e");
         Ui.Style(this);
         Text = (old == null ? "Добавление — " : "Изменение — ") + t.Title;
-        Size = new Size(830, Math.Min(820, 145 + t.Fields.Length * 46));
+        int nameFieldCount = t.Fields.Count(f => f.TextFormat == FieldTextFormat.PersonName);
+        Size = new Size(830, Math.Min(820, 145 + t.Fields.Length * 46 + nameFieldCount * 22));
         var panel = new Panel { Dock = DockStyle.Fill, AutoScroll = true };
-        var nameErrors = new ErrorProvider { ContainerControl = this, BlinkStyle = ErrorBlinkStyle.NeverBlink };
-        Disposed += (a, b) => nameErrors.Dispose();
         int y = 14;
         foreach (var f in t.Fields)
         {
@@ -1023,13 +1077,19 @@ public class EditForm : Form
                                ? (Convert.ToDecimal(val) / 100m).ToString("N2", Ui.MoneyCulture)
                                : Convert.ToString(val, CultureInfo.InvariantCulture);
                 var input = new TextBox { Text = v, MaxLength = f.Max > 0 ? f.Max : 2000 };
-                if (f.TextFormat == FieldTextFormat.PersonName)
-                    RejectNumbers(input, nameErrors);
                 ctl = input;
             }
             ctl.SetBounds(360, y, 415, 30);
             panel.Controls.Add(ctl);
             inputs[f.Name] = ctl;
+            if (f.TextFormat == FieldTextFormat.PersonName)
+            {
+                var nameError = new Label { ForeColor = Color.Firebrick, AutoSize = true,
+                                           Left = ctl.Left, Top = ctl.Bottom + 3 };
+                panel.Controls.Add(nameError);
+                RejectNumbers((TextBox)ctl, nameError);
+                y += 22;
+            }
             y += 48;
         }
         var foot = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 48,
@@ -1042,16 +1102,15 @@ public class EditForm : Form
         Controls.Add(panel);
         Controls.Add(foot);
     }
-    static void RejectNumbers(TextBox input, ErrorProvider errors)
+    static void RejectNumbers(TextBox input, Label error)
     {
-        const string message = "В ФИО нельзя вводить цифры.";
         string previous = input.Text;
         input.KeyPress += (a, args) =>
         {
             if (char.IsNumber(args.KeyChar))
             {
                 args.Handled = true;
-                errors.SetError(input, message);
+                error.Text = Session.NameNumbersMessage;
             }
         };
         input.TextChanged += (a, b) =>
@@ -1059,16 +1118,16 @@ public class EditForm : Form
             string text = input.Text;
             if (text == previous)
                 return;
-            if (Enumerable.Range(0, text.Length).Any(i => char.IsNumber(text, i)))
+            if (Session.ContainsNumber(text))
             {
                 int caret = Math.Min(input.SelectionStart, previous.Length);
                 input.Text = previous;
                 input.SelectionStart = caret;
-                errors.SetError(input, message);
+                error.Text = Session.NameNumbersMessage;
                 return;
             }
             previous = text;
-            errors.SetError(input, "");
+            error.Text = "";
         };
     }
     object Default(FieldDef f)
@@ -1116,7 +1175,8 @@ public class EditForm : Form
                 }
                 else
                 {
-                    string text = f.TextFormat == FieldTextFormat.Plain ? c.Text.Trim() : c.Text;
+                    string text = f.TextFormat == FieldTextFormat.Plain || f.TextFormat == FieldTextFormat.BankAccount
+                        ? c.Text.Trim() : c.Text;
                     if (text == "")
                         value = DBNull.Value;
                     else if (f.Money)
