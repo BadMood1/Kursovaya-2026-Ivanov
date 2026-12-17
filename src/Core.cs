@@ -944,6 +944,8 @@ public class EditForm : Form
         Text = (old == null ? "Добавление — " : "Изменение — ") + t.Title;
         Size = new Size(830, Math.Min(820, 145 + t.Fields.Length * 46));
         var panel = new Panel { Dock = DockStyle.Fill, AutoScroll = true };
+        var nameErrors = new ErrorProvider { ContainerControl = this, BlinkStyle = ErrorBlinkStyle.NeverBlink };
+        Disposed += (a, b) => nameErrors.Dispose();
         int y = 14;
         foreach (var f in t.Fields)
         {
@@ -1020,7 +1022,10 @@ public class EditForm : Form
                            : f.Money
                                ? (Convert.ToDecimal(val) / 100m).ToString("N2", Ui.MoneyCulture)
                                : Convert.ToString(val, CultureInfo.InvariantCulture);
-                ctl = new TextBox { Text = v, MaxLength = f.Max > 0 ? f.Max : 2000 };
+                var input = new TextBox { Text = v, MaxLength = f.Max > 0 ? f.Max : 2000 };
+                if (f.TextFormat == FieldTextFormat.PersonName)
+                    RejectNumbers(input, nameErrors);
+                ctl = input;
             }
             ctl.SetBounds(360, y, 415, 30);
             panel.Controls.Add(ctl);
@@ -1036,6 +1041,35 @@ public class EditForm : Form
         AcceptButton = save;
         Controls.Add(panel);
         Controls.Add(foot);
+    }
+    static void RejectNumbers(TextBox input, ErrorProvider errors)
+    {
+        const string message = "В ФИО нельзя вводить цифры.";
+        string previous = input.Text;
+        input.KeyPress += (a, args) =>
+        {
+            if (char.IsNumber(args.KeyChar))
+            {
+                args.Handled = true;
+                errors.SetError(input, message);
+            }
+        };
+        input.TextChanged += (a, b) =>
+        {
+            string text = input.Text;
+            if (text == previous)
+                return;
+            if (Enumerable.Range(0, text.Length).Any(i => char.IsNumber(text, i)))
+            {
+                int caret = Math.Min(input.SelectionStart, previous.Length);
+                input.Text = previous;
+                input.SelectionStart = caret;
+                errors.SetError(input, message);
+                return;
+            }
+            previous = text;
+            errors.SetError(input, "");
+        };
     }
     object Default(FieldDef f)
     {

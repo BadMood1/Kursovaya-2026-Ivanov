@@ -7,6 +7,7 @@ class Tests {
      var values = client.Fields.Where(f => !f.Auto).ToDictionary(f => f.Name, f => template[f.Name]);
      values["organization_name"] = "Проверка формата телефона";
      values["director_name"] = "Иванов Иван";
+     values["contact_name"] = "Петров Пётр";
      values["tax_id"] = DBNull.Value;
      values["account_no"] = DBNull.Value;
      values["director_phone"] = "712948494 00";
@@ -16,6 +17,13 @@ class Tests {
      object id = row["client_id"];
      Check((string)row["director_phone"] == "+71294849400" && (string)row["contact_phone"] == "+79131234567",
          "При добавлении оба телефона приводятся к виду + и цифры");
+
+     values["director_name"] = "Иванов Иван2";
+     Denied(() => admin.Save(client, values, row), "Цифры в ФИО руководителя отклоняются при сохранении");
+     values["director_name"] = row["director_name"];
+     values["contact_name"] = "Петров Пётр2";
+     Denied(() => admin.Save(client, values, row), "Цифры в ФИО ответственного лица отклоняются при сохранении");
+     values["contact_name"] = row["contact_name"];
 
      values["director_phone"] = "8 (913) 321-45-67";
      values["contact_phone"] = "913 123 45 67";
@@ -133,6 +141,8 @@ class Tests {
  Denied(()=>admin.Save(bank,new Dictionary<string,object>{{"bank_name",""}},null),"Обязательное поле");Denied(()=>admin.Delete(Catalog.Get(24),admin.Read(Catalog.Get(24)).Rows[0]),"FOREIGN KEY препятствует удалению используемой улицы");
  var client=Catalog.Get(1);var cr=admin.Read(client).Rows[0];var cv=client.Fields.Where(f=>!f.Auto).ToDictionary(f=>f.Name,f=>cr[f.Name]);cv["tax_id"]="123";Denied(()=>admin.Save(client,cv,cr),"Неверный ИНН");
  CheckPhoneStorage(admin, client, cr);
+ var employee=Catalog.Get(7);var er=admin.Read(employee).Rows[0];var ev=employee.Fields.Where(f=>!f.Auto).ToDictionary(f=>f.Name,f=>er[f.Name]);
+ ev["full_name"]="Петров Иван2";Denied(()=>admin.Save(employee,ev,er),"Цифры в ФИО сотрудника отклоняются при сохранении");
  var item=Catalog.Get(11);var ir=admin.Read(item).Rows[0];var iv=item.Fields.Where(f=>!f.Auto).ToDictionary(f=>f.Name,f=>ir[f.Name]);Denied(()=>admin.Save(item,iv,null),"Триггер запрещает пересечение аренды");
  var work=Catalog.Get(5);var wr=admin.Read(work).Rows[0];var wv=work.Fields.Where(f=>!f.Auto).ToDictionary(f=>f.Name,f=>wr[f.Name]);wv["work_name"]="Тестовая работа ЛР7";wv["work_cost"]=12345L;admin.Save(work,wv,null);var added=admin.Read(work).Select("work_name='Тестовая работа ЛР7'")[0];admin.Delete(work,added);Check(Convert.ToInt32(Db.Scalar("SELECT count(*) FROM lr6_design_audit WHERE work_id=@p0",added["work_id"]))>=2,"Аудит сохраняется после удаления работы");
  for(int id=50;id<=56;id++){var dt=Reports.Run(admin,id,new DateTime(2026,id==53?12:1,1),new DateTime(2026,12,31));Check(dt.Columns.Count>0,"Документ "+id);Reports.Csv(dt,Path.Combine(Path.GetDirectoryName(Db.PathName),"report"+id+".csv"));Reports.Xlsx(dt,Path.Combine(Path.GetDirectoryName(Db.PathName),"report"+id+".xlsx"));}

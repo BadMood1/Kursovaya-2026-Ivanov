@@ -20,7 +20,8 @@ public static class Catalog
                     { TextFormat = FieldTextFormat.PersonName },
                 new FieldDef("director_phone", "Телефон руководителя", "TEXT", true, 0, false, "", "", 32)
                     { TextFormat = FieldTextFormat.Phone },
-                new FieldDef("contact_name", "Ответственное лицо", "TEXT", true, 0, false, "", "", 200),
+                new FieldDef("contact_name", "ФИО ответственного лица", "TEXT", true, 0, false, "", "", 200)
+                    { TextFormat = FieldTextFormat.PersonName },
                 new FieldDef("contact_phone", "Телефон ответственного лица", "TEXT", true, 0, false, "", "",
                              32) { TextFormat = FieldTextFormat.Phone },
                 new FieldDef("bank_id", "Банк", "INTEGER", false, 0, false, "bank", "bank_id", 0),
