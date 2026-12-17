@@ -89,11 +89,25 @@ public class MainForm : Form
         if (!new[] { "Agency.References.dll", "Agency.Operations.dll", "Agency.Reports.dll",
                      "Agency.Settings.dll", "Agency.Help.dll" }.Contains(name))
             throw new Exception("Недопустимый модуль.");
-        var asm = Assembly.LoadFrom(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, name));
-        var type = asm.GetType("Agency.Modules.Entries", true);
-        var method = type.GetMethod(function, BindingFlags.Public | BindingFlags.Static,
-                                    null, new[] { typeof(Session) }, null);
-        if (method == null) throw new Exception("Функция модуля не найдена.");
+        Assembly module;
+        try
+        {
+            // Resolve bundled modules in the application load context. LoadFrom treats downloaded DLLs as remote.
+            module = Assembly.Load(new AssemblyName(Path.GetFileNameWithoutExtension(name)));
+        }
+        catch (Exception e)
+        {
+            if (!(e is FileNotFoundException || e is FileLoadException || e is BadImageFormatException))
+                throw;
+            throw new Exception("Не удалось загрузить модуль «" + name +
+                                "». Распакуйте полный архив проекта в новую папку.", e);
+        }
+        var type = module.GetType("Agency.Modules.Entries");
+        var method = type == null ? null : type.GetMethod(function, BindingFlags.Public | BindingFlags.Static,
+                                                         null, new[] { typeof(Session) }, null);
+        if (method == null)
+            throw new Exception("Раздел не найден в модуле «" + name +
+                                "». Распакуйте полный архив проекта в новую папку.");
         method.Invoke(null, new object[] { session });
     }
 
